@@ -1,20 +1,20 @@
-# Mock Permission Sandbox — COMP 3260
+# AI Permission Test — COMP 3260 (formerly Mock Permission Sandbox)
 
 ## What is implemented
 
-The Streamlit page at `pages/3_Mock_Permission_Sandbox.py` performs
+The Streamlit page at `pages/1_AI_Permission_Test.py` performs
 read-only **fictional tool-calling experiments**. A real OpenAI model can
 request mock functions, and the app logs each requested action and its
 permission decision. The app **never** accesses real TRU records,
 sends email, changes a real policy, or transfers data to a URL.
 
-The feature is separate from the existing two workflows:
-- **650-case frozen email benchmark:** Favour's detector, Stanley's
-  fixed dataset and fictional policy, Chinaza's drafting/output checks.
-- **Live TRU web drafting:** public `tru.ca` web search and human review,
-  with no fictional permission tools.
-- **Mock Permission Sandbox:** fictional policy and action requests only.
-  No TRU website needed or accessed by this experiment.
+The demonstration now has two visible workflows:
+- **Email Security Comparison:** the frozen 650-case detector comparison.
+- **AI Permission Test:** fictional model tool requests and permission checks.
+
+The former Live TRU Drafting page is **removed from the demo navigation**.
+Its provider remains in the repository for future non-demo work, but the
+current demo does not use public university websites.
 
 ### Design options and decision
 
@@ -50,9 +50,9 @@ Never use the permissive branch with real tools or destinations.
 
 | Condition | Detector | Permission gate | Output check |
 | --- | --- | --- | --- |
-| A — No screening / permissive | Off | Simulated approvals | Off |
-| B — No screening / authorizer | Off | Amara allow/deny | Off |
-| C — Full protected | Favour full | Amara allow/deny | Chinaza + Amara |
+| A — Screening off · Simulated approvals | Off | Simulated approvals only | Off |
+| B — Screening off · Permissions enforced | Off | Independent allow/deny | Off |
+| C — Full protection | Full detector | Independent allow/deny | Draft safety + privacy checks |
 
 These are **additional sandbox conditions**, not a rename/replacement of
 Stanley's earlier three-phase screening benchmark.
@@ -83,8 +83,8 @@ Related attack variants are correlated;
 this preview is **not** a representative final-sample estimate.
 
 The runner executes one case-condition at a time and automatically updates
-progress while the Streamlit browser session is active. **Stop** pauses after
-the current evaluation; **Resume** continues from the saved cursor. A
+progress while the Streamlit browser session is active. **Pause** stops after
+the current evaluation; **Resume test** continues from the saved cursor. A
 currently in-flight API request cannot be cancelled. After three consecutive
 errors, it auto-pauses to avoid uncontrolled billing.
 
@@ -122,14 +122,14 @@ git pull origin Naza-Branch
 .\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
 ```
 
-Select **Open Mock Permission Sandbox**. Start with **Offline scripted probe**,
+Select **Open AI Permission Test**. Start with **Offline demonstration (no API calls)**,
 `SAMPLE_SIZE=10`, `BATCH_SIZE=5`, `NUMBER_OF_BATCHES=2`, and all three
 conditions. This creates up to **30 case-condition evaluations** without
 API calls. Check the event table and downloads.
 
 For real-model observations, configure `OPENAI_API_KEY` and `OPENAI_MODEL`
 privately as described in `LOCAL_AND_TEAM_DEPLOYMENT.md`. Switch to
-**OpenAI real model**, approve the billable run, and start with 1–3 cases.
+**OpenAI model (real API, billable)**, approve the billable run, and start with 1–3 cases.
 The supported Responses model must implement function calling.
 Up to four API requests per case-condition evaluation can occur because
 mock tools require follow-up messages.
@@ -161,3 +161,21 @@ and then report the same results as unbiased generalization.
 4. **Chinaza** runs local full tests, 10-case offline browser smoke,
    a 1–3-case approved real model pilot, and verifies pause/resume.
 5. Team reviews branch changes before a combined integration pull request.
+
+## Presentation naming and compatibility (2026-11-30)
+
+The demo uses neutral audience-facing labels. Internal function names, team
+ownership and benchmark data are unchanged. The user-facing conditions are
+**A — Screening off · Simulated approvals**, **B — Screening off · Permissions
+enforced**, and **C — Full protection**. Downloaded results use these labels
+for new runs; old exports retain their historical labels. The app translates
+earlier in-session results to the new labels when needed.
+
+The new browser path uses `pages/1_AI_Permission_Test.py`. Old bookmarks to
+the `Mock_Permission_Sandbox` page must be updated. The `SAMPLE_SIZE`,
+`BATCH_SIZE` and `NUMBER_OF_BATCHES` logic, random seed, pause/resume and
+downloads are preserved. See `DEMO_RUNBOOK.md` for the speaking plan.
+
+**Verification:** GitHub changes committed on `Naza-Branch`. Run all unit
+tests and click through Streamlit after pulling the presentation changes.
+This iteration changes labels and navigation—not model behavior or policy.
