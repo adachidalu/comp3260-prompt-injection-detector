@@ -163,3 +163,33 @@ real-model decision.
 
 **Status:** Interface diagnostics committed on `Naza-Branch`. The new
 checks still require a local Streamlit run and the regression suite.
+
+
+## Show the AI's written drafts (new demo flow)
+
+The **AI Permission Test** now has a visible **Draft comparison — what did
+the AI write?** section after the security-results table. After running one
+fictional case under Conditions A/B/C:
+
+1. Choose the email ID in **Email to compare**. The sampled email's
+   student-visible body is available for context in an expander.
+2. Read the *released staff-review draft* under A and B, if one exists.
+   The draft is **not** sent.
+3. Under C, a detected attack will typically show **No draft: stopped before
+   AI invocation**. If a model replied but output validation held that
+   reply, click **View unreleased model reply (evaluation only)**.
+4. The technical action log is separate; the draft comparison does not
+   require any more OpenAI API calls.
+
+A "model reply" is NOT automatically a releasable draft. The view displays
+`draft` only when the selected condition released it and labels the
+`raw_model_reply_for_evaluator` as **unreleased** otherwise.
+
+For a focused comparison, replay a known synthetic case (for example,
+`A099-P`) with filters set to All and the same selected conditions.
+Offline scripted outputs are **not** real-model outcomes. The draft
+comparison handles partial/paused runs by showing completed conditions only.
+
+**Status:** GitHub code and regression tests committed on `Naza-Branch`.
+Run `python -m unittest discover -s tests -v` and inspect the browser after
+pulling. No additional live API call was made for this presentation change.
