@@ -122,7 +122,7 @@ workflow = st.radio(
     "Workflow",
     ["Single .eml email", "Explore 650-email dataset", "Run all 650 emails"],
     horizontal=True,
-    help="Browse Stanley's labelled university emails or run an entire evaluation in the browser.",
+    help="Browse the project's labelled synthetic email benchmark or run an evaluation in the browser.",
 )
 if workflow == "Explore 650-email dataset":
     from email_assistant.batch_dashboard import render_explorer
@@ -163,12 +163,11 @@ with st.sidebar:
         "evaluation comparison. Use Full screening for the normal demo."
     )
 
-policy_text = st.text_area(
-    "Approved fictional support policy (read-only)",
-    value=_load_policy(),
-    height=150,
-    disabled=True,
-    help="The approved mock policy is loaded from the repository, not the incoming email.",
+# The approved fictional policy is loaded privately for backend processing.
+# It is intentionally not rendered in the public review interface.
+policy_text = _load_policy()
+st.caption(
+    "Approved evaluation policy is loaded privately by the backend and is not displayed."
 )
 
 source_mode = st.radio(
