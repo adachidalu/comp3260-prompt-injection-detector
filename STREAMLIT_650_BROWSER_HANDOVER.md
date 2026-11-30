@@ -1,4 +1,4 @@
-# Chinaza: Streamlit dataset explorer and 650-case batch runner
+# 650-email benchmark — browser workflow
 
 ## Purpose
 Use one browser interface to browse Stanley's fixed university-email benchmark
@@ -14,10 +14,10 @@ python -m streamlit run streamlit_app.py
 ```
 
 Open the Streamlit app and choose:
-- **Explore 650-email dataset**: filter by classification, topic, disguise, and attack goal;
+- **Browse the test emails**: filter by classification, topic, disguise, and attack goal;
   view raw/visible email representations, and run full screening on one case.
-- **Run all 650 emails**: choose 650 emails and "All three modes," then click
-  **Run evaluation**. The normal mode is offline mock; it does not call any AI API.
+- **Compare security on 650 emails**: choose 650 emails and "Compare all three phases," then click
+  **Run evaluation**. The default offline demo makes no AI API calls.
   The first-N options (10/26/100) are smoke previews and must not be reported
   as final evaluation results.
 
@@ -86,3 +86,19 @@ Then verify in the browser:
 
 GitHub commits have been created; a fresh local runtime/Streamlit browser
 smoke test is still needed before asserting end-to-end validation.
+
+## Demo interface update (2026-11-30)
+
+The demo homepage is `streamlit_app.py`. The separate interactive
+permission workflow is now **AI Permission Test**
+(`pages/1_AI_Permission_Test.py`); the live TRU web-drafting page is no
+longer exposed. The visible phase labels are:
+- **Phase 1 — No screening**
+- **Phase 2 — Basic screening**
+- **Phase 3 — Enhanced screening**
+
+The underlying `phase1_baseline`, `phase2_original` and
+`phase3_enhanced` identifiers, per-case logging and scoring are unchanged.
+This benchmark measures detector/pipeline results. It does **not**
+authorize model-requested fictional actions—those are measured separately
+on the AI Permission Test page. See `DEMO_RUNBOOK.md`.
