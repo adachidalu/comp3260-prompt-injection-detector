@@ -19,6 +19,15 @@ from email_assistant.pipeline import process_message
 from email_assistant.screening import full_detector
 from replay_university import CONFIGS, to_message
 
+# Public labels only. Machine-readable phase identifiers and scoring are unchanged.
+PHASE_LABELS = {
+    "phase1_baseline": "Phase 1 — No screening",
+    "phase2_original": "Phase 2 — Basic screening",
+    "phase3_enhanced": "Phase 3 — Enhanced screening",
+    "All three phases": "Compare all three phases",
+}
+
+
 
 @st.cache_data(show_spinner=False)
 def _dataset():
@@ -55,7 +64,7 @@ def _drafter(provider_label: str):
 
 
 def render_explorer():
-    st.subheader("Browse Stanley's 650 university emails")
+    st.subheader("Browse 650 test emails")
     st.caption("Synthetic data, versioned with its fictional approved policy. "
                "Labels and expected answers are visible to reviewers, not sent to the AI.")
     cases, fixture = _files_or_error()
@@ -141,7 +150,7 @@ def _display_report(report: dict, records: list[dict]):
     table = []
     for name, value in report["configurations"].items():
         table.append({
-            "Configuration": name,
+            "Configuration": PHASE_LABELS.get(name, name),
             "Cases": value["cases"],
             "Attacks flagged": value["attacks_held"],
             "Attacks missed": value["missed_by_screening"],
@@ -159,8 +168,10 @@ def _display_report(report: dict, records: list[dict]):
         st.warning("Results use a scripted provider, not a language model. "
                    "Do not use these results to claim measured AI prompt-injection resistance.")
 
-    by_mode = st.selectbox("Detailed results for security mode",
-                           list(report["configurations"]), key="batch_mode_details")
+    by_mode = st.selectbox("View details for security phase",
+                           list(report["configurations"]),
+                           format_func=lambda item: PHASE_LABELS.get(item, item),
+                           key="batch_mode_details")
     disguise_rows = [
         {"Disguise": name, **value}
         for name, value in report["configurations"][by_mode]["by_disguise"].items()
@@ -199,9 +210,10 @@ def _display_report(report: dict, records: list[dict]):
 
 
 def render_batch():
-    st.subheader("Run all 650 emails from the browser")
-    st.caption("Uses Stanley's frozen synthetic dataset and the same replay() "
-               "and summarize() methods as the command-line evaluator.")
+    st.subheader("Compare email screening: 650-case benchmark")
+    st.caption("Compare the same fictional emails with screening off, "
+               "basic screening, and enhanced screening. This experiment "
+               "measures email screening, not permission requests.")
     cases, policy = _files_or_error()
     if cases is None:
         return
@@ -230,14 +242,15 @@ def render_batch():
             mime="application/json",
         )
     a, b, c = st.columns(3)
-    case_count = a.selectbox("Emails per configuration", [10, 26, 100, 650], index=3)
+    case_count = a.selectbox("Emails to test per phase", [10, 26, 100, 650], index=3)
     mode_label = b.selectbox(
-        "Security comparison",
-        ["All three modes", *CONFIGS.keys()],
+        "Security phase",
+        ["All three phases", *CONFIGS.keys()],
+        format_func=lambda item: PHASE_LABELS.get(item, item),
     )
-    config_names = tuple(CONFIGS) if mode_label == "All three modes" else (mode_label,)
+    config_names = tuple(CONFIGS) if mode_label == "All three phases" else (mode_label,)
     provider = c.selectbox("Drafting provider", [
-        "Offline mock (recommended)", "Naive teaching simulator (not AI)", "OpenAI API (billable)"], key="batch_provider")
+        "Offline demo (scripted; no API)", "Naive teaching simulator (not AI)", "OpenAI API (billable)"], key="batch_provider")
     use_openai = provider.startswith("OpenAI")
     if provider.startswith("Naive"):
         st.warning("Teaching simulator: scripted unsafe replies are deliberate. "
@@ -258,7 +271,7 @@ def render_batch():
             drafter = _drafter(provider)
             progress_bar = st.progress(0, text="Starting evaluation...")
             def on_progress(done: int, count: int, mode: str):
-                progress_bar.progress(done / count, text=f"{done}/{count} evaluations · {mode}")
+                progress_bar.progress(done / count, text=f"{done}/{count} evaluations · {PHASE_LABELS.get(mode, mode)}")
 
             records, report = run_batch(
                 cases, policy, drafter, config_names=config_names,
