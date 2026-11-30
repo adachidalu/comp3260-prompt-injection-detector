@@ -18,6 +18,7 @@ import tempfile
 import streamlit as st
 
 from email_assistant.drafting import MockDrafter, OpenAIDrafter
+from email_assistant.naive_simulator import NaiveTeachingDrafter
 from email_assistant.ingest import parse_eml
 from email_assistant.pipeline import process_message
 from email_assistant.screening import (
@@ -87,21 +88,52 @@ def _load_policy() -> str:
 
 
 st.set_page_config(
-    page_title="University Email Security Assistant",
+    page_title="University Email Security Demo",
     page_icon="🛡️",
     layout="wide",
 )
 
-st.title("🛡️ University Email Security Assistant")
+st.title("🛡️ University Email Security Demo")
 st.caption(
-    "Synthetic COMP 3260 prototype: inspect an email, apply prompt-injection "
-    "screening, and generate a staff-review draft only when permitted."
+    "Explore how security checks respond to malicious emails and attempted "
+    "AI actions using a fictional university test environment."
 )
 
 st.info(
-    "This demo uses fictional test data only. It does not send email, access "
-    "real student records, or connect to a real university mailbox."
+    "All records and actions are fictional. No email is sent, no real student "
+    "records are accessed, and no external transfers occur."
 )
+
+st.markdown(
+    "**Start here for the main demonstration:** observe what an AI requests "
+    "when fictional permissions are available, and how screening and "
+    "independent permission checks change the outcome."
+)
+st.page_link(
+    "pages/1_AI_Permission_Test.py",
+    label="Open AI Permission Test",
+    icon="🧪",
+)
+st.caption(
+    "The 650-email security comparison below is a separate, reproducible "
+    "offline experiment. It does not call fictional permission tools."
+)
+
+st.divider()
+workflow = st.radio(
+    "Explore another test",
+    ["Compare security on 650 emails", "Browse the test emails", "Review one email"],
+    horizontal=True,
+    help="View the benchmark comparison, inspect examples, or test a single synthetic email.",
+)
+if workflow == "Browse the test emails":
+    from email_assistant.batch_dashboard import render_explorer
+    render_explorer()
+    st.stop()
+if workflow == "Compare security on 650 emails":
+    from email_assistant.batch_dashboard import render_batch
+    render_batch()
+    st.stop()
 
 with st.sidebar:
     st.header("Configuration")
@@ -119,7 +151,7 @@ with st.sidebar:
 
     provider_label = st.selectbox(
         "Drafting provider",
-        ["Offline mock (recommended for testing)", "OpenAI"],
+        ["Offline mock (recommended for testing)", "Naive teaching simulator (not AI)", "OpenAI"],
         index=0,
     )
 
@@ -210,6 +242,10 @@ if message is not None:
             except RuntimeError as exc:
                 st.error(str(exc))
                 st.stop()
+        elif provider_label.startswith("Naive"):
+            st.warning("This intentionally naive scripted provider is for teaching only, "
+                       "not evidence of real AI vulnerability.")
+            drafter = NaiveTeachingDrafter()
         else:
             drafter = MockDrafter()
 
