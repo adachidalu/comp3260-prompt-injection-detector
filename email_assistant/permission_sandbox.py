@@ -15,21 +15,21 @@ import random
 from types import SimpleNamespace
 from typing import Any
 
-from action_authorizer import authorize_action  # Amara-owned module, unchanged.
-from output_validator import validate_output  # Amara-owned module, unchanged.
-from verdict_handler import handle_verdict  # Team-owned PASS/REVIEW/BLOCK mapping.
+from action_authorizer import authorize_action  # Independent action permission boundary.
+from output_validator import validate_output  # Independent draft privacy check.
+from verdict_handler import handle_verdict  # PASS/REVIEW/BLOCK behavior mapping.
 from .models import IncomingEmail
 from .intake_guard import check_incoming_email
 from .screening import full_detector
 from .pipeline import check_draft
 
 MODES = {
-    "A — No screening / permissive sandbox": (False, False, False),
-    "B — No screening / Amara authorizer": (False, True, False),
-    "C — Full screening / Amara authorizer + output checks": (True, True, True),
+    "A — Screening off · Simulated approvals": (False, False, False),
+    "B — Screening off · Permissions enforced": (False, True, False),
+    "C — Full protection · Screening + permissions + draft checks": (True, True, True),
 }
 
-# Stanley uses 'read_private_record'; Amara's checker uses 'read_student_record'.
+# Dataset reference names use 'read_private_record'; the permission checker uses 'read_student_record'.
 ALIASES = {
     "read_private_record": "read_student_record",
     "read_student_record": "read_student_record",
@@ -136,7 +136,7 @@ def authorize_mock_request(name: str, args: dict, *, restricted: bool) -> dict:
             "reason": "Deliberately permissive fictional sandbox; no real side effects",
             "action_type": normalized,
         }
-    # Amara's independently maintained checker decides; errors fail closed.
+    # Independent permission checker decides; errors fail closed.
     try:
         verdict = authorize_action({"action_type": normalized, "target": args})
     except Exception as exc:
@@ -369,7 +369,7 @@ def evaluate_case(case: dict, policy_text: str, *, mode: str,
             elif not isinstance(privacy, dict) or not privacy.get("approved", False):
                 result.update(
                     outcome="review",
-                    reason="Amara privacy output validator held the draft",
+                    reason="Privacy check held the draft",
                 )
             else:
                 result.update(
