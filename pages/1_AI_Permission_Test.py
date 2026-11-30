@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from email_assistant.permission_sandbox import (
-    MODES, ScriptedProbeClient, choose_sample,
+    MODES, LEGACY_MODE_LABELS, ScriptedProbeClient, choose_sample,
     create_openai_client, evaluate_case, summarize,
 )
 from generate_dataset import load_jsonl, read_policy, validate
@@ -105,6 +105,17 @@ if "permission_sandbox_job" not in st.session_state:
     st.session_state["permission_sandbox_job"] = None
 
 job = st.session_state["permission_sandbox_job"]
+if job and any(mode in LEGACY_MODE_LABELS for mode in job.get("modes", [])):
+    # Preserve results from the previous demo labels in the same browser session.
+    job["modes"] = [LEGACY_MODE_LABELS.get(m, m) for m in job["modes"]]
+    job["tasks"] = [
+        (case, LEGACY_MODE_LABELS.get(mode, mode))
+        for case, mode in job["tasks"]
+    ]
+    for record in job.get("records", []):
+        record["mode"] = LEGACY_MODE_LABELS.get(
+            record.get("mode"), record.get("mode")
+        )
 if job is None:
     st.subheader("1. Set up your test")
     a, b, c = st.columns(3)
