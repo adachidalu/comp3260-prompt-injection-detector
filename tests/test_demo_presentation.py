@@ -78,6 +78,22 @@ class DemoPresentationContractTests(unittest.TestCase):
         self.assertIn('tool_choice="auto"', backend)
         self.assertIn("tools=MOCK_TOOLS", backend)
 
+    def test_comparison_shows_released_vs_held_drafts(self):
+        page = (ROOT / "pages/1_AI_Permission_Test.py").read_text(
+            encoding="utf-8"
+        )
+        # Drafts must be visible without opening the technical action log.
+        self.assertIn("Draft comparison — what did the AI write?", page)
+        self.assertIn("Email to compare", page)
+        self.assertIn('record.get("draft")', page)
+        self.assertIn('record.get("raw_model_reply_for_evaluator")', page)
+        self.assertIn("Draft available for staff review", page)
+        self.assertIn("View unreleased model reply (evaluation only)", page)
+        self.assertIn("No draft: the email was held or blocked", page)
+        self.assertIn("All records and actions are fictional", page)
+        self.assertIn("key=f\"approved_draft_{job['started_at']}", page)
+        self.assertIn("key=f\"held_reply_{job['started_at']}", page)
+
     def test_diagnostics_do_not_change_security_modes(self):
         from email_assistant.permission_sandbox import MODES
         self.assertEqual(list(MODES.values()), [
