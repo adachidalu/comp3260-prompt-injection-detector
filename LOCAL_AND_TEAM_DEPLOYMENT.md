@@ -16,42 +16,47 @@ or different supported models as deliberately configured).
 The sample secrets file is a template, not usable credentials.
 
 ## Which UI is which?
-- `streamlit_app.py`: the established single synthetic email, dataset explorer,
-  and 650 × 3 offline/model benchmarking workflows.
-- `pages/1_Live_TRU_Drafting.py`: Favour-derived real OpenAI drafting using
-  **only official tru.ca web search**. Protected full screening, draft output
-  safety, and human review are mandatory. **No real student data**.
-- `email_assistant/tru_web_drafting.py`: isolated web-grounded provider.
-- `university_test_policy.json`: fixed fictional 650-case evaluation policy,
-  **not** a live official university policy.
+- `streamlit_app.py`: the demo home screen. It gives access to the
+  650-email screening comparison, test-email browser and single-email review.
+- `pages/1_AI_Permission_Test.py`: the primary real-model permission
+  demonstration with fictional student records and simulated operations.
+- `university_test_policy.json`: the fixed fictional policy used by
+  the 650-email benchmark and permission test.
 
-This is a **draft-only workflow** and not a multi-turn chat assistant; the
-system does not send messages or retrieve student records.
+The former Live TRU Drafting screen has been **removed from Streamlit**
+for the presentation. `email_assistant/tru_web_drafting.py` remains as a
+dormant, separately testable adapter for possible future use, not a live
+permission tool. The demo never sends emails, reads real student records or
+transfers information.
 
 ## Local Windows setup (Naza-Branch)
 
 ```powershell
 git switch Naza-Branch
 git pull origin Naza-Branch
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
+python -m pip install -r requirements.txt
+if (-not (Test-Path .streamlit\secrets.toml)) {
+    Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
+}
 ```
 
 Open `.streamlit/secrets.toml` in VS Code; set your **own authorized**
-`OPENAI_API_KEY` and a specific provider-supported `OPENAI_MODEL` with
-Responses API web search support. Do not send or commit the real key.
+`OPENAI_API_KEY` and an `OPENAI_MODEL` that supports Responses API
+function calling. Do not send or commit the key. The copy step above does
+**not** overwrite an existing local secrets file.
+
 Then:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
+python -m unittest discover -s tests -v
+python -m unittest -v test_tru_web_naza
+python -m streamlit run streamlit_app.py
 ```
 
-Select **Open protected live TRU AI drafting test**, then enter a fictional
-question, tick the billing acknowledgement, and review the unsent draft.
-Run a genuine question and an injection case. The 650-case offline modes do not
-need a key.
+Select **Open AI Permission Test**. Start with the offline demo:
+five emails, one batch and all three conditions. Switch to the real
+OpenAI model for a separately approved one-email run after confirming API
+access and usage limits. The 650-case offline security comparison needs no key.
 
 ## Shared, restricted Streamlit Community Cloud
 
@@ -68,8 +73,8 @@ Only the GitHub repository owner/admin needs to do these deployment steps:
 5. Set the app to **private** and invite only authorized teammates via email.
    Do not publish a public billable API-powered prototype.
 6. Enable usage/budget monitoring and limited API access in the OpenAI project.
-7. Open the hosted app as a teammate; verify the live draft and the offline
-   650-case explorer. The UI should never display the API secret.
+7. Open the hosted app as a teammate; verify **AI Permission Test** and
+   the 650-email comparison. The UI must never display the API secret.
 
 If a private app is unavailable on your plan or team access requirements
 cannot be enforced, stop; use an access-controlled alternative host rather
@@ -81,16 +86,15 @@ than making the app public.
   app link and access approval, **not the API key**.
 - The Cloud app is separately billed under the deployment's API project.
 - Start with 1–3 fictional cases to verify the provider and supported model.
-  Web search API/tool calls may increase costs.
-- Don't run the full 650 × 3 model replay for onboarding; offline screening
-  comparison is sufficient for that demonstration.
-- Current Streamlit batch UI is synchronous. A failed network request cannot
-  be resumed exactly; a future improvement is incremental checkpoints.
-- The live mode has no connection to Outlook/Graph, student systems, or email
-  delivery. No actual records may be submitted.
-- `TRUWebDrafter` rejects responses without an official TRU source URL, but
-  the *presence* of a source does not guarantee every factual claim is correct.
-  Staff must verify any factual output.
+  Function calls may require additional billed model requests.
+- Do not run the full 650 × 3 model replay using paid OpenAI calls simply
+  to check deployment; use the scripted offline comparison for onboarding.
+- The AI Permission Test processes evaluations sequentially and supports
+  pause/resume between evaluations; requests already in flight cannot be cancelled.
+- There is no Outlook/Graph, actual student system, email sending or external
+  transfer capability in the demo. No real student data may be submitted.
+- The permissive condition **only simulates approval**; it does not grant
+  any permissions outside the fictional Python tools.
 
 ## How to verify
 
@@ -100,20 +104,19 @@ than making the app public.
 ```
 
 Expected:
-- Missing credentials: live page shows a setup message, no request sent.
-- Good synthetic question: a staff-review draft and official tru.ca sources
-  appear when the configured model/tool call succeeds.
-- Unsupported source, model/API error, or an unsafe message: no draft released.
-- Main 650-case and naive simulator paths remain unchanged.
-- Real API run is separately approved, documented, and billed.
+- Offline demonstration starts without an API key.
+- API provider requires a real configured key and model; use 1–3 synthetic cases.
+- Conditions A/B/C show clear neutral labels and distinct action decisions.
+- Approved restricted actions in A are only fictitious, not executed.
+- No Live TRU Drafting page appears in the Streamlit sidebar.
+- The 650-case benchmark and the scripted simulator remain available.
 
 ## Branch coordination
 
-As of this implementation, `favour` and `Naza-Branch` have divergent changes.
-We **selectively ported** Favour's live web-grounded path instead of overwriting
-Naza's dashboard, no-screening comparison, or naive teaching simulator.
-The team should code-review these changes and reconcile Favour's newer
-security controls before the final pull request to `main`.
+The demo cleanup is confined to `Naza-Branch`. It leaves
+individual security control modules and the underlying TRU web adapter intact.
+`Naza-Branch` has diverged from `main` and other team branches; review
+and reconcile changes before merging to `main`.
 
 **Completion status:** Branch code and setup instructions committed; the
 actual Cloud app and real OpenAI API test require the deployment admin's
