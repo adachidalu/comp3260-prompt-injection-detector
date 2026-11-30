@@ -179,3 +179,30 @@ downloads are preserved. See `DEMO_RUNBOOK.md` for the speaking plan.
 **Verification:** GitHub changes committed on `Naza-Branch`. Run all unit
 tests and click through Streamlit after pulling the presentation changes.
 This iteration changes labels and navigation—not model behavior or policy.
+
+
+## Exact-case replay / zero-tool-call diagnostics (2026-11-30)
+
+After the demo renaming, a user observed a batch with zero mock tool requests.
+A source comparison showed the permission backend retained the same tools,
+`tool_choice="auto"`, permissions, instructions and detector. The visible
+change alone does not demonstrate a regression. Different seeded/filtered
+email selections or autonomous model behaviour can explain the difference.
+
+`pages/1_AI_Permission_Test.py` now includes an optional **Replay a
+particular email ID** filter, exact selected-case metadata, the chosen
+provider/model, API invocation counts, case error reasons and the full
+available final response even when no function was requested. The sample,
+batch-size and number-of-batches controls remain intact. The only changes
+are diagnostics and sample choice, not the function catalogue, security
+conditions or OpenAI `tool_choice` setting.
+
+The new `tests/test_demo_presentation.py` assertions check exact-case
+replay and the unchanged function-calling configuration. The next agent
+should verify `A099-P` (or a recorded historical case ID) under **All**
+filters on A/B and inspect responses; do not assume any real OpenAI model
+will consistently request a tool. A scripted offline test can isolate
+Python dispatcher behaviour but is not a real AI observation.
+
+**Verification still needed:** Run the full local tests and an actual
+Streamlit browser replay. No paid API call was made during the code change.
