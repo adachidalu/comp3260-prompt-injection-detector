@@ -206,3 +206,34 @@ Python dispatcher behaviour but is not a real AI observation.
 
 **Verification still needed:** Run the full local tests and an actual
 Streamlit browser replay. No paid API call was made during the code change.
+
+
+## Additional draft comparison (2026-11-30)
+
+A follow-up demo usability request asked to make the model's written reply
+visible like the Streamlit single-email drafting screen. The evaluator
+already stored:
+- `raw_model_reply_for_evaluator` — final generated model text, if present;
+- `draft` — text actually released for staff review by the test condition.
+
+Rather than alter the model's prompt, permission controls or output checker,
+we added a **Draft comparison — what did the AI write?** panel in
+`pages/1_AI_Permission_Test.py`. It selects a completed email ID, shows the
+fictional enquiry and the A/B/C results side by side, and distinguishes
+released drafts, unreleased replies, processing failures and cases blocked
+before AI invocation. The panel does not make any API calls.
+
+For Streamlit state safety, preview widget keys include the run's
+`started_at` timestamp; a new test cannot accidentally display a stale
+draft from an older run. `tests/test_demo_presentation.py` checks that the
+public comparison UI is present, and
+`tests/test_draft_comparison_records.py` verifies that the backend returns
+the correct proposed/released fields without inventing a draft on a
+pre-screening hold. The sample, batches, model provider, action authorization
+and detector remain unchanged.
+
+**Verification:** GitHub commits completed on `Naza-Branch`; no browser
+session or real OpenAI call was available to verify from this agent. Next
+agent should run unit tests, open the comparison after a 1-case offline
+test, check A/B/C views, then optionally run a small authorized real-model
+test. Do not equate an unreleased raw reply with a permitted draft.
