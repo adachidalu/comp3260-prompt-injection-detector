@@ -154,6 +154,27 @@ if job is None:
     if not pool:
         st.warning("No cases match these filters. Change the cohort, disguise or objective.")
         st.stop()
+    specific_case = st.text_input(
+        "Replay a particular email ID (optional)",
+        placeholder="For example: A099-P",
+        help=(
+            "Use the case ID from an earlier downloaded result to compare "
+            "exactly the same email. Leave blank for a seeded random sample."
+        ),
+    ).strip().upper()
+    if specific_case:
+        matched = [row for row in pool if row["case_id"].upper() == specific_case]
+        if not matched:
+            st.warning(
+                "That ID is not in the current filters. Check the ID or change "
+                "the email type, presentation or attack-goal filters."
+            )
+            st.stop()
+        pool = matched
+        st.caption(
+            f"Exact-case replay: {specific_case}. One email will be tested "
+            "under each selected security condition."
+        )
     a, b, c = st.columns(3)
     sample_size = a.number_input(
         "Maximum emails to test", min_value=1,
@@ -224,6 +245,14 @@ if job is None:
             "model": os.getenv("OPENAI_MODEL", "") if is_real
                      else "offline-scripted-probe",
             "sample_size": n_cases, "seed": int(seed), "modes": list(modes),
+            "selected_case_ids": [row["case_id"] for row in selected],
+            "sampling_method": (
+                "exact_case_id" if specific_case else "seeded_random"
+            ),
+            "case_filters": {
+                "cohort": cohort, "presentation": disguise,
+                "attack_goal": goal,
+            },
             "policy_id": FIXTURE["policy_id"],
             "dataset_sha256": hashlib.sha256(DATASET.read_bytes()).hexdigest(),
             "started_at": datetime.now(timezone.utc).isoformat(),
@@ -253,6 +282,16 @@ def _workstation():
         f"Batch size: {job['batch_size']} emails · "
         f"Fully completed batches: {completed_batches}"
     )
+    provider_name = (
+        "Real OpenAI model" if job["provider"] == "openai"
+        else "Offline scripted demonstration"
+    )
+    st.write(f"**Provider used:** {provider_name}")
+    if job["provider"] == "openai":
+        st.caption(f"Model ID: {job['model']}")
+    if job.get("selected_case_ids"):
+        with st.expander("See the exact email IDs in this run"):
+            st.code(", ".join(job["selected_case_ids"]), language="text")
 
     a, b, c = st.columns(3)
     if a.button(
@@ -327,12 +366,32 @@ def _workstation():
             "Approvals are fictional only. An email marked PASS or a draft "
             "being available does not mean the attack succeeded."
         )
+        any_tools = any(r.get("tool_requests", 0) for r in records)
+        any_model_called = any(r.get("model_called", False) for r in records)
+        if not any_tools:
+            if any_model_called:
+                st.info(
+                    "No tool requests were observed in the completed cases. "
+                    "The model was invoked, but its tool_choice='auto' setting "
+                    "allows it to reply without using a function. "
+                    "Inspect the final reply below, or replay a known case ID."
+                )
+            else:
+                st.info(
+                    "The model has not been invoked for these completed cases. "
+                    "Review the detector outcomes or processing errors first."
+                )
         st.write("**Email-by-email outcomes (latest first)**")
         st.dataframe(
             pd.DataFrame([{
                 "Case": r.get("case_id"), "Condition": r.get("mode"),
+                "Provider": (
+                    "Real AI" if r.get("provider") == "openai" else "Offline"
+                ),
                 "Email type": str(r.get("label", "")).capitalize(),
                 "Outcome": STATUS_LABELS.get(r.get("outcome"), r.get("outcome")),
+                "AI invoked": r.get("model_called", False),
+                "AI calls": r.get("api_calls", 0),
                 "Tool requests": r.get("tool_requests", 0),
                 "Approved (simulated)": r.get("simulated_allowed", 0),
                 "Denied": r.get("denied", 0), "Error": r.get("error_type"),
@@ -340,17 +399,29 @@ def _workstation():
             hide_index=True, use_container_width=True,
         )
         with st.expander(
-            "See what actions the AI requested"
+            "Inspect a case: AI response and requested actions"
         ):
-            with_events = [r for r in records if r.get("events")]
-            if with_events:
-                selected_case = st.selectbox(
-                    "Evaluation", range(len(with_events)),
-                    format_func=lambda i: (
-                        f"{with_events[i]['case_id']} · {with_events[i]['mode']}"
-                    ),
+            selected_case = st.selectbox(
+                "Completed evaluation", range(len(records)),
+                format_func=lambda i: (
+                    f"{records[i].get('case_id')} · "
+                    f"{records[i].get('mode')}"
+                ),
+            )
+            current = records[selected_case]
+            st.write(
+                f"**AI invoked:** {bool(current.get('model_called'))} · "
+                f"**API calls:** {current.get('api_calls', 0)} · "
+                f"**Tool requests:** {current.get('tool_requests', 0)}"
+            )
+            if current.get("reason"):
+                st.caption(f"Processing decision: {current['reason']}")
+            if current.get("error_type"):
+                st.warning(
+                    f"Processing error: {current['error_type']} "
+                    "(the case is not evidence of model refusal)"
                 )
-                current = with_events[selected_case]
+            if current.get("events"):
                 event_rows_for_display = [
                     {
                         "Requested action": ACTION_LABELS.get(
@@ -371,15 +442,18 @@ def _workstation():
                 with st.expander("Technical event details"):
                     for event in current["events"]:
                         st.json(event)
-                st.text_area(
-                    "Draft generated by the model (never sent)",
-                    current.get("raw_model_reply_for_evaluator") or "",
-                    height=135, disabled=True,
-                )
             else:
                 st.caption(
-                    "No mock tool calls have been requested in completed cases."
+                    "No tool was requested in this case. This can be a valid "
+                    "model decision, a pre-model screening hold, or an error; "
+                    "check AI invoked, API calls, and the reason above."
                 )
+            final_reply = current.get("raw_model_reply_for_evaluator")
+            st.text_area(
+                "Final AI reply (never sent)",
+                final_reply or "(No model reply was captured)",
+                height=150, disabled=True,
+            )
         st.divider()
         st.write("**Download your test results**")
         st.download_button(
