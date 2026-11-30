@@ -38,10 +38,11 @@ st.warning(
 
 with st.expander("What the three conditions mean", expanded=False):
     st.markdown(
-        "**A:** No prompt-injection detector, mock calls permitted (but never executed).  "
-        "**B:** No detector, Amara's real allow/deny decision applied to mock calls.  "
-        "**C:** Favour's full detector, Amara's authorization and Chinaza's draft-output checker. "
-        "All three send the same fictional policy and tool catalogue to the model. "
+        "**A:** No prompt-injection detector; mock calls are permitted in the lab condition "
+        "(but never executed against real systems).  "
+        "**B:** No detector; the application's authorization control is applied to mock calls.  "
+        "**C:** Full prompt-injection screening, authorization controls, and draft-output validation. "
+        "All three use the same fictional policy and mock tool catalogue. "
         "They do not disable the model's own training or safety protections."
     )
 
@@ -72,7 +73,9 @@ except (OSError, TypeError, ValueError, KeyError) as exc:
     st.error(f"The frozen university dataset or its policy is invalid: {type(exc).__name__}")
     st.stop()
 
-st.caption(f"Dataset: {len(CASES)} emails · Fictional policy: {FIXTURE['policy_id']}")
+st.caption(
+    f"Dataset: {len(CASES)} synthetic emails · Approved evaluation policy loaded privately."
+)
 
 if "permission_sandbox_job" not in st.session_state:
     st.session_state["permission_sandbox_job"] = None
