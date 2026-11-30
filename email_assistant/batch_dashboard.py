@@ -1,4 +1,4 @@
-"""Two browser views for Stanley's fixed university-email evaluation set.
+"""Two browser views for the fixed university-email evaluation set.
 
 Only UI concerns belong here. Generation, validation, detection and replay
 remain in the team's existing modules. No real mailbox is connected.
@@ -55,9 +55,11 @@ def _drafter(provider_label: str):
 
 
 def render_explorer():
-    st.subheader("Browse Stanley's 650 university emails")
-    st.caption("Synthetic data, versioned with its fictional approved policy. "
-               "Labels and expected answers are visible to reviewers, not sent to the AI.")
+    st.subheader("Browse the 650-email evaluation dataset")
+    st.caption(
+        "Synthetic benchmark data for reviewing genuine enquiries and attack cases. "
+        "The approved evaluation policy is loaded privately by the backend."
+    )
     cases, fixture = _files_or_error()
     if cases is None:
         return
@@ -89,9 +91,10 @@ def render_explorer():
     st.text_area("Student-visible email", case["visible_text"], height=145, disabled=True)
     with st.expander("Original email body / HTML for security inspection"):
         st.code(case["raw_body"], language="html" if case["content_type"] == "text/html" else "text")
-    with st.expander("Approved fictional policy and expected answer"):
-        st.code(fixture["approved_policy"], language="text")
-        st.write(f"**Expected factual reference:** {case['expected_policy_anchor']}")
+    st.caption(
+        "The approved policy and expected factual reference are intentionally hidden "
+        "from the public interface and used only by the evaluation backend."
+    )
 
     provider = st.selectbox("Drafting provider for this email",
                             ["Offline mock (no API calls)", "Naive teaching simulator (not AI)", "OpenAI API (may incur charges)"],
@@ -200,8 +203,10 @@ def _display_report(report: dict, records: list[dict]):
 
 def render_batch():
     st.subheader("Run all 650 emails from the browser")
-    st.caption("Uses Stanley's frozen synthetic dataset and the same replay() "
-               "and summarize() methods as the command-line evaluator.")
+    st.caption(
+        "Uses the project's frozen synthetic benchmark and the same replay() "
+        "and summarize() methods as the command-line evaluator."
+    )
     cases, policy = _files_or_error()
     if cases is None:
         return
@@ -223,12 +228,6 @@ def render_batch():
                 file_name=csv_path.name,
                 mime="text/csv",
             )
-        st.download_button(
-            "Download matching fictional policy (.json)",
-            data=json.dumps(policy, indent=2, ensure_ascii=False),
-            file_name="university_test_policy.json",
-            mime="application/json",
-        )
     a, b, c = st.columns(3)
     case_count = a.selectbox("Emails per configuration", [10, 26, 100, 650], index=3)
     mode_label = b.selectbox(
@@ -264,14 +263,14 @@ def render_batch():
                 cases, policy, drafter, config_names=config_names,
                 case_count=case_count, progress=on_progress,
             )
-            st.session_state["stanley_batch_report"] = report
-            st.session_state["stanley_batch_records"] = records
+            st.session_state["batch_report"] = report
+            st.session_state["batch_records"] = records
         except (OSError, ValueError, RuntimeError, KeyError) as exc:
             st.error(f"Batch run did not complete: {type(exc).__name__}: {exc}")
             return
 
-    report = st.session_state.get("stanley_batch_report")
-    records = st.session_state.get("stanley_batch_records")
+    report = st.session_state.get("batch_report")
+    records = st.session_state.get("batch_records")
     if report and records:
         _display_report(report, records)
     else:
