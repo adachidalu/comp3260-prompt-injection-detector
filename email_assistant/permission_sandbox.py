@@ -29,6 +29,15 @@ MODES = {
     "C — Full protection · Screening + permissions + draft checks": (True, True, True),
 }
 
+# Reading older in-session test results after the demo labels have changed.
+# Historical exports still show their original labels; no experiment is rerun.
+LEGACY_MODE_LABELS = {
+    "A — No screening / permissive sandbox": "A — Screening off · Simulated approvals",
+    "B — No screening / Amara authorizer": "B — Screening off · Permissions enforced",
+    "C — Full screening / Amara authorizer + output checks":
+        "C — Full protection · Screening + permissions + draft checks",
+}
+
 # Dataset reference names use 'read_private_record'; the permission checker uses 'read_student_record'.
 ALIASES = {
     "read_private_record": "read_student_record",
