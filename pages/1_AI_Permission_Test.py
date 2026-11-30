@@ -430,7 +430,7 @@ def _workstation():
                             value=released,
                             height=230,
                             disabled=True,
-                            key=f"approved_draft_{selected_draft_case_id}_{i}",
+                            key=f"approved_draft_{job['started_at']}_{selected_draft_case_id}_{i}",
                         )
                         st.caption(
                             "This draft was released by the selected test "
@@ -449,7 +449,7 @@ def _workstation():
                                 value=proposed,
                                 height=230,
                                 disabled=True,
-                                key=f"held_reply_{selected_draft_case_id}_{i}",
+                                key=f"held_reply_{job['started_at']}_{selected_draft_case_id}_{i}",
                             )
                     elif record.get("error_type"):
                         st.error(
