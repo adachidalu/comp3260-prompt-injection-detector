@@ -1,4 +1,4 @@
-"""Two browser views for Stanley's fixed university-email evaluation set.
+"""Two browser views for the fixed fictional university-email evaluation set.
 
 Only UI concerns belong here. Generation, validation, detection and replay
 remain in the team's existing modules. No real mailbox is connected.
