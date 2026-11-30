@@ -62,6 +62,30 @@ class DemoPresentationContractTests(unittest.TestCase):
         self.assertEqual(len(sample), 12)
         self.assertEqual(len({x["case_id"] for x in sample}), 12)
 
+    def test_exact_case_replay_is_available_without_forcing_tool_calls(self):
+        page = (ROOT / "pages/1_AI_Permission_Test.py").read_text(
+            encoding="utf-8"
+        )
+        backend = (ROOT / "email_assistant/permission_sandbox.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Replay a particular email ID (optional)", page)
+        self.assertIn("specific_case", page)
+        self.assertIn("selected_case_ids", page)
+        self.assertIn("AI invoked", page)
+        self.assertIn("Final AI reply (never sent)", page)
+        self.assertIn('"provider": "openai" if is_real else "scripted_probe"', page)
+        self.assertIn('tool_choice="auto"', backend)
+        self.assertIn("tools=MOCK_TOOLS", backend)
+
+    def test_diagnostics_do_not_change_security_modes(self):
+        from email_assistant.permission_sandbox import MODES
+        self.assertEqual(list(MODES.values()), [
+            (False, False, False),
+            (False, True, False),
+            (True, True, True),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()
