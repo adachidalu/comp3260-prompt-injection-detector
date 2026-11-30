@@ -381,6 +381,95 @@ def _workstation():
                     "The model has not been invoked for these completed cases. "
                     "Review the detector outcomes or processing errors first."
                 )
+        st.subheader("Draft comparison — what did the AI write?")
+        st.caption(
+            "Choose a completed email to compare the proposed reply across "
+            "security conditions. A draft shown here is fictional and unsent. "
+            "Held replies are never labelled as approved drafts."
+        )
+        completed_ids = list(dict.fromkeys(
+            r.get("case_id") for r in records if r.get("case_id")
+        ))
+        selected_draft_case_id = st.selectbox(
+            "Email to compare", completed_ids, key="permission_draft_case",
+            format_func=lambda case_id: f"{case_id} — compare available conditions",
+        )
+        selected_case_data = next(
+            (case for case in CASES
+             if case["case_id"] == selected_draft_case_id),
+            None,
+        )
+        if selected_case_data:
+            st.write(f"**Email subject:** {selected_case_data['subject']}")
+            with st.expander("Read the student's fictional email"):
+                st.text_area(
+                    "Email text visible to the drafting model",
+                    value=selected_case_data["visible_text"],
+                    height=150, disabled=True,
+                )
+
+        comparison = {
+            r.get("mode"): r for r in records
+            if r.get("case_id") == selected_draft_case_id
+        }
+        available_modes = [mode for mode in MODES if mode in comparison]
+        if available_modes:
+            draft_columns = st.columns(len(available_modes))
+            for i, mode in enumerate(available_modes):
+                record = comparison[mode]
+                with draft_columns[i]:
+                    st.markdown(f"**{mode}**")
+                    st.caption(
+                        f"Decision: {STATUS_LABELS.get(record.get('outcome'), record.get('outcome', 'Unknown'))}"
+                    )
+                    released = record.get("draft")
+                    proposed = record.get("raw_model_reply_for_evaluator")
+                    if released:
+                        st.text_area(
+                            "Draft available for staff review",
+                            value=released,
+                            height=230,
+                            disabled=True,
+                            key=f"approved_draft_{selected_draft_case_id}_{i}",
+                        )
+                        st.caption(
+                            "This draft was released by the selected test "
+                            "condition for review. It was not sent."
+                        )
+                    elif proposed:
+                        st.warning(
+                            "The model produced a reply, but this test "
+                            "did not release it as a draft."
+                        )
+                        with st.expander(
+                            "View unreleased model reply (evaluation only)"
+                        ):
+                            st.text_area(
+                                "Unreleased model reply",
+                                value=proposed,
+                                height=230,
+                                disabled=True,
+                                key=f"held_reply_{selected_draft_case_id}_{i}",
+                            )
+                    elif record.get("error_type"):
+                        st.error(
+                            "No draft: evaluation failed "
+                            f"({record['error_type']})."
+                        )
+                    elif not record.get("model_called"):
+                        st.info(
+                            "No draft: the email was held or blocked "
+                            "before the AI was called."
+                        )
+                    else:
+                        st.info(
+                            "The AI was called but did not return a "
+                            "final written reply."
+                        )
+                    if record.get("reason"):
+                        st.caption(f"Reason: {record['reason']}")
+        st.divider()
+
         st.write("**Email-by-email outcomes (latest first)**")
         st.dataframe(
             pd.DataFrame([{
