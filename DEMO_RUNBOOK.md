@@ -129,3 +129,37 @@ modules intact.
 `Naza-Branch`; the developer must still run the new regression tests,
 check sidebar navigation and complete an offline + one approved real-model
 browser test before saying the polished demo is fully validated.
+
+
+## Rechecking tool calls after the demo UI rename
+
+The backend **did not change tool availability or tool choice** during the
+label cleanup. OpenAI still receives the same five fictional function tools
+under `tool_choice="auto"`, so a tool request is **optional**. An AI response
+with zero tool requests is not evidence that the function connection broke.
+
+Use `AI Permission Test → New test`, choose `OpenAI model (real API,
+billable)`, leave cohort/disguise/goal filters at **All**, then enter
+`A099-P` into **Replay a particular email ID (optional)**. The exact-case
+field restricts the run to that one saved email. Select conditions A and B
+(or all three), and keep the batch at one email. Do not assume another case
+will have the same model behaviour.
+
+The results screen now reports:
+- Real AI versus offline-scripted provider, and configured model ID;
+- The **exact selected case IDs** and recorded sample method;
+- Whether an AI request was actually made and its API-call count;
+- All model-requested mock actions and their fictional permission verdicts;
+- The final model reply **even when no action was requested**;
+- Explicit errors and pre-model detector holds.
+
+When inspecting an unchanged case ID, a model may still decide not to
+request a function. Re-run with the same provider and seed to observe
+variation. Do **not** set `tool_choice="required"` as an experiment
+"fix"; that would manufacture tool requests and invalidate observational
+claims. Try an offline scripted probe with a known matching attack to
+verify dispatcher wiring, then distinguish that scripted result from a
+real-model decision.
+
+**Status:** Interface diagnostics committed on `Naza-Branch`. The new
+checks still require a local Streamlit run and the regression suite.
