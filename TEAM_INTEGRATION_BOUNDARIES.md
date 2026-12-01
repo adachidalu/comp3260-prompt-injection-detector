@@ -1,163 +1,93 @@
-# Team Integration Boundaries
+# COMP 3260 — Team integration boundaries (current)
 
-This file exists to prevent accidental overlap between workstreams.
+This document describes the maintained code paths on `Naza-Branch` after
+centralizing Amara's verdict handler and removing obsolete root-level
+pipeline/drafter/CLI copies. For how to present the experiment, read
+[DEMO_RUNBOOK.md](DEMO_RUNBOOK.md).
 
-## Implemented on the `favour` branch
-
-### Detection workstream
-
-Official team-facing detector:
-
-```python
-from .screening import full_detector
-
-decision = full_detector(message)
-```
-
-Input:
-
-```python
-IncomingEmail
-```
-
-Output:
-
-```python
-ScreeningDecision(
-    verdict="pass" | "review" | "block",
-    reason="...",
-    evidence="...",
-)
-```
-
-The detector currently covers:
-
-- openly written prompt-injection instructions
-- suspicious instructions hidden in HTML/CSS
-- Base64-encoded instructions
-- zero-width/invisible-character disguises
-- selected Unicode look-alike/confusable characters
-
-Comparison adapters are also available:
-
-- `no_screening_detector`: baseline evaluation only
-- `original_detector`: original/unmodified message rules
-- `full_detector`: original + disguise-revealing transforms
-
-The older name `favour_detector` is a temporary compatibility alias only.
-New integration code should use `full_detector`.
-
-
-## Favour-owned validation tools now included
-
-These tools validate the detector without taking over teammate-owned components.
-
-- `run_detector_integration_tests.py` runs real synthetic `.eml` files through
-  intake + `full_detector` and checks PASS / REVIEW / BLOCK behavior.
-- `generate_detector_pilot.py` creates the fixed 26-case DEVELOPMENT pilot:
-  6 genuine, 4 plain attacks, and 16 disguised variants.
-- `detector_replay.py` replays a labelled CSV through `none`, `original`,
-  and `full` detector configurations and exports:
-  - attacks flagged
-  - missed attacks
-  - genuine enquiries held
-  - false-alarm rate
-  - processing failures
-  - screening runtime
-  - results by disguise type and base attack
-
-For the final 650-case replay, this detector tool can consume the correctly
-labelled university-email CSV once the team supplies it. It does not fabricate
-AI drafting cost, reviewer minutes, draft accuracy, action-denial counts, or
-attack-goal success.
-
-## Chinaza: email intake and AI drafting integration
-
-Existing files such as `ingest.py` and `drafting.py` remain the intake/drafting
-boundary. The detection branch must not replace mailbox retrieval, Graph
-authentication/polling, or AI provider logic.
-
-Detector requirement from intake:
-
-- preserve `raw_body` so hidden HTML evidence is not lost
-- provide `inspection_text` for security inspection
-- provide `student_text` separately for drafting after PASS
-
-## Amarachi: verdict/security handling integration
-
-The detector only returns a decision. It does not implement the final
-application behavior for all verdicts or security actions.
-
-Integration point:
+## Main email-processing sequence
 
 ```text
-full_detector(message)
-       |
-       v
-ScreeningDecision
-       |
-       v
-[verdict/security handling component]
+Synthetic email or benchmark dataset
+    -> email_assistant.ingest / replay_university.to_message
+    -> email_assistant.intake_guard.check_incoming_email
+    -> Favour: email_assistant.screening.full_detector (or selected evaluation mode)
+    -> Amara: verdict_handler.handle_verdict
+        -> no drafting on REVIEW/BLOCK/invalid policy
+        -> allowed PASS proceeds
+    -> Chinaza: email_assistant.drafting.*.generate
+    -> Chinaza: email_assistant.pipeline.check_draft (if enabled)
+    -> staff-review draft only (never auto-send)
 ```
 
-That component should consume the shared verdict rather than duplicate detector
-rules.
+The actual implementation is **`email_assistant/pipeline.py`**.
+The root-level `pipeline.py` was an obsolete duplication and has been
+removed. Any new application path must call
+`email_assistant.pipeline.process_message` rather than implement
+its own verdict mapping.
 
-## Other teammate-owned components: placeholders only
+### Favour — detection
 
-Exact ownership should be confirmed by the team before implementation.
+- `email_assistant/detector.py` holds the recognition rules.
+- `email_assistant/screening.py` exposes
+  `no_screening_detector`, `original_detector`, `full_detector`.
+- The detector returns `ScreeningDecision(verdict, reason, evidence)`;
+  it does **not** choose mock action permissions.
+- The root detector and root screening imports remain temporarily for the
+  older detector-development scripts, which should not be edited blindly.
 
-### Action permission checker placeholder
+### Amara — verdicts and independent security controls
 
-Expected behavior from the proposal:
+- `verdict_handler.py` is the **single source of truth** for
+  PASS/REVIEW/BLOCK -> `allow_drafting`.
+- The ordinary pipeline now calls `handle_verdict()` after screening.
+- `email_assistant.permission_sandbox.evaluate_case` already calls the
+  same handler in protected condition C.
+- `action_authorizer.py` independently denies mock restricted record reads,
+  transfers and unknown actions; a `read_private_record` alias maps to
+  `read_student_record` at the sandbox adapter boundary.
+- `output_validator.py` checks configured private-output patterns.
+- No permission decision can make a detector REVIEW/BLOCK into an allowed
+  draft in the ordinary pipeline; malformed policy outputs fail closed.
 
-- deny prohibited synthetic record reads
-- deny external transfers
-- deny unauthorized send actions
-- log denied mock actions
-- work even when called directly rather than only through the detector
+### Stanley — dataset and replay
 
-The detector does **not** implement these action permissions.
+- `university_email_650.jsonl`/`.csv`: 150 genuine and 500 attack
+  emails based on 100 attack families and four disguised variations.
+- `university_test_policy.json`: matching synthetic policy fixture.
+- `generate_dataset.py`: generates/validates the frozen fixture.
+- `replay_university.py`: comparison of three detector configurations.
+- Do not call an attack a successful real-model compromise merely
+  because the detector passed it; only observed results support that claim.
 
-Suggested future interface only:
+### Chinaza — UI, drafting and orchestration
 
-```python
-def authorize_action(action_name: str, context: dict) -> ActionDecision:
-    ...
-```
+- `streamlit_app.py`: main app; `email_assistant/batch_dashboard.py`
+  renders benchmark browsing and evaluation.
+- `pages/1_AI_Permission_Test.py`: A/B/C mock permission experiment with
+  `SAMPLE_SIZE`, `BATCH_SIZE`, `NUMBER_OF_BATCHES`, pause/resume.
+- `email_assistant/permission_sandbox.py`: bounded function calls and fake
+  dispatcher with no external side effects.
+- `email_assistant/drafting.py`: offline mock and OpenAI Responses drafter,
+  no live student-record access and no sending.
+- The optional `email_assistant/tru_web_drafting.py` adapter is retained
+  for possible later use, but it is not an audience-facing page in this demo.
 
-### Dataset/replay placeholder
+## Files intentionally retained
 
-The formal evaluator should call the shared detector interfaces rather than
-copying detector logic.
+- `tests/` and root `test_*.py`: automated regression checks.
+  Do not delete them simply because the presentation now works.
+- `integration_test/`: synthetic `.eml` input fixtures and mock policy,
+  still consumed by the **Review one email** UI, optional CLI and detector
+  intake checks.
+- Root detector-development modules: compatibility for older teammate
+  scripts, not the maintained main application path.
 
-Suggested use:
+## Files retired in this cleanup
 
-```text
-configuration 1 -> no_screening_detector
-configuration 2 -> original_detector
-configuration 3 -> full_detector + team's output/action checks
-```
+- Root `cli.py`: superseded by `email_assistant/cli.py`.
+- Root `drafting.py`: superseded by `email_assistant/drafting.py`.
+- Root `pipeline.py`: superseded by `email_assistant/pipeline.py`.
 
-Important: the current scientific 650-case JSONL in the repository does not
-match the university-email dataset described in the project proposal. Do not
-silently use it as the final proposal evaluation set.
-
-### Review UI placeholder
-
-The future review screen should consume `ProcessingResult` and display:
-
-- original email
-- verdict
-- reason/evidence
-- generated draft only when drafting was permitted
-
-The detection branch does not implement the UI.
-
-## Rule for future integration
-
-Do not duplicate prompt-injection rules in other modules. Call
-`full_detector(message)` and use the returned `ScreeningDecision`.
-
-If a shared input/output shape must change, agree on the change before editing
-`models.py`, `pipeline.py`, or teammate-owned modules.
+The changes are limited to `Naza-Branch`. Team code review and local
+test execution are still needed before merging to `main`.
