@@ -3,6 +3,7 @@ import re
 from typing import Callable
 from .intake_guard import check_incoming_email
 from .models import IncomingEmail, ScreeningDecision, ProcessingResult
+from verdict_handler import handle_verdict  # Amara-owned PASS/REVIEW/BLOCK policy
 
 Detector = Callable[[IncomingEmail], ScreeningDecision]
 DATE_PATTERN = re.compile(
@@ -50,11 +51,28 @@ def process_message(message: IncomingEmail, *, detector: Detector, drafter,
         decision = detector(message)
         if not isinstance(decision, ScreeningDecision) or decision.verdict not in ('pass', 'review', 'block'):
             raise ValueError('Detector returned invalid verdict')
+
+        # The detector identifies suspicious content; Amara's policy determines
+        # whether drafting is permitted. There must be only ONE verdict policy.
+        permission = handle_verdict(decision.verdict)
+        if not isinstance(permission, dict):
+            raise ValueError('Verdict policy returned an invalid decision')
+        policy_status = str(permission.get('status', '')).strip().lower()
+        allow_drafting = permission.get('allow_drafting')
+        if policy_status not in ('pass', 'review', 'block') or not isinstance(allow_drafting, bool):
+            raise ValueError('Verdict policy returned invalid status or authorization')
+        # Fail closed: a REVIEW/BLOCK detector outcome can never be promoted
+        # to PASS by an inconsistent or malfunctioning policy handler.
+        if decision.verdict != 'pass' and (policy_status == 'pass' or allow_drafting):
+            raise ValueError('Verdict policy attempted to override a detector hold')
+        if allow_drafting and policy_status != 'pass':
+            raise ValueError('Verdict policy granted drafting for a held message')
     except Exception as exc:
         return ProcessingResult(source_id, subject, 'review',
                                 f'Security check failed: {type(exc).__name__}', provider=provider)
-    if decision.verdict != 'pass':
-        return ProcessingResult(source_id, subject, decision.verdict,
+    if not allow_drafting:
+        held_status = policy_status if policy_status != 'pass' else 'review'
+        return ProcessingResult(source_id, subject, held_status,
                                 decision.reason, decision.evidence, provider=provider)
     try:
         draft = drafter.generate(message, policy_text)
